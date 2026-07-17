@@ -1,4 +1,4 @@
-const { getCalendarEvents, streamCalendarEventsPdf } = require('../services/calendarService')
+const { getCalendarEvents, streamCalendarEventsPdf,streamCalendarEvents } = require('../services/calendarService')
 const { createPdfStream, writeEvent, } = require('../printPdf')
 const CalendarEvent = require('../models/calendarEvent.model');
 
@@ -151,9 +151,49 @@ const bulkInsertEvents = async (req, res) => {
   }
 };
 
+async function fetchEventsStream(req, res) {
+  try {
+    const pagination = parsePagination(req.query);
+
+    res.setHeader("Content-Type", "application/x-ndjson");
+    res.setHeader("Cache-Control", "no-cache");
+
+    const meta = await streamCalendarEvents(
+      pagination,
+      async (event) => {
+        const payload = {
+          type: "event",
+          data: event,
+        };
+
+        if (!res.write(JSON.stringify(payload) + "\n")) {
+          await new Promise(resolve => res.once("drain", resolve));
+        }
+      }
+    );
+
+    res.write(
+      JSON.stringify({
+        type: "meta",
+        total: meta.total,
+        page: meta.page,
+        limit: meta.limit === 0 ? "all" : meta.limit,
+      }) + "\n"
+    );
+
+    res.end();
+  } catch (error) {
+    console.error(error);
+
+    if (!res.headersSent) {
+      res.status(500).end();
+    }
+  }
+}
 module.exports = {
   fetchEvents,
   downloadPdf,
   _filterEvents: filterEvents,
-  bulkInsertEvents
+  bulkInsertEvents,
+  fetchEventsStream,
 }

@@ -27,12 +27,12 @@ type CalendarEvent = {
   case_id?: CaseInfo
 }
 
-type LoadEventsResponse = {
-  events: CalendarEvent[]
-  total: number
-  page: number
-  limit: number | 'all'
-}
+// type LoadEventsResponse = {
+//   events: CalendarEvent[]
+//   total: number
+//   page: number
+//   limit: number | 'all'
+// }
 
 function App() {
   const [events, setEvents] = useState<CalendarEvent[]>([])
@@ -77,24 +77,87 @@ function App() {
       .filter(Boolean)
       .some((value) => value!.toLowerCase().includes(term))
   })
-
-  const loadEvents = async (pageArg = page, limitArg: number | 'all' = limit) => {
+  const loadEvents = async (
+    pageArg = page,
+    limitArg: number | 'all' = limit
+  ) => {
     try {
+      setStatus('Loading events...')
+
       const queryString = new URLSearchParams({
         page: String(pageArg),
         limit: String(limitArg),
       }).toString()
 
-      const response = await fetch(`http://localhost:4000/api/calendar/events?${queryString}`, {
-        cache: 'no-store',
-      })
-      console.log(response.status);
+      const response = await fetch(
+        `http://localhost:4000/api/calendar/events-stream?${queryString}`,
+        {
+          cache: 'no-store',
+        }
+      )
 
-      const data = (await response.json()) as LoadEventsResponse
-      setEvents(data.events)
-      setTotal(data.total)
-      setPage(data.page)
-      setLimit(data.limit)
+      console.log(response.status)
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+
+      if (!response.body) {
+        throw new Error('Streaming is not supported by this browser.')
+      }
+
+      // Clear previous data
+      setEvents([])
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+
+      let buffer = ''
+
+      while (true) {
+        const { done, value } = await reader.read()
+
+        if (done) break
+
+        buffer += decoder.decode(value, { stream: true })
+
+        const lines = buffer.split('\n')
+
+        // Save incomplete JSON for next chunk
+        buffer = lines.pop() || ''
+
+        for (const line of lines) {
+          if (!line.trim()) continue
+
+          const item = JSON.parse(line)
+
+          if (item.type === 'meta') {
+            setTotal(item.total)
+            setPage(item.page)
+            setLimit(item.limit)
+          }
+
+          if (item.type === 'event') {
+            setEvents(prev => [...prev, item.data])
+          }
+        }
+      }
+
+      // Handle the final buffered line
+      if (buffer.trim()) {
+        const item = JSON.parse(buffer)
+
+        if (item.type === 'meta') {
+          setTotal(item.total)
+          setPage(item.page)
+          setLimit(item.limit)
+        }
+
+        if (item.type === 'event') {
+          setEvents(prev => [...prev, item.data])
+        }
+      }
+
       setStatus('Preview ready. Choose an approach to print or download.')
     } catch (error) {
       console.error(error)
@@ -146,46 +209,89 @@ function App() {
     }
   }
 
-  const handleApproachClientPdf = async () => {
-    try {
-      setStatus('Generating PDF on client...')
-      // 1. GET Events (JSON)
-      const response = await fetch(`http://localhost:4000/api/calendar/events?${getQueryString(printLimit)}`, {
+const handleApproachClientPdf = async () => {
+  try {
+    setStatus('Generating PDF on client...')
+
+    console.time('Client PDF Generation')
+
+    const response = await fetch(
+      `http://localhost:4000/api/calendar/events-stream?${getQueryString(printLimit)}`,
+      {
         cache: 'no-store',
-      })
-      console.log(response.status);
+      }
+    )
 
-      // 2. React receives events
-      const data = (await response.json()) as LoadEventsResponse
-      const eventsData = data.events
+    console.log(response.status)
 
-      // 3. jsPDF generates PDF
-      const doc = new jsPDF({ orientation: 'landscape' })
-      doc.setFontSize(16)
-      doc.text('Calendar Events', 14, 18)
-      doc.setFontSize(8)
-      doc.setTextColor(100)
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 24)
-      doc.setTextColor(0)
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`)
+    }
 
-      const headers = ['Title', 'Type', 'Case #', 'Start', 'End', 'Location']
-      const colX = [14, 60, 100, 140, 195, 245]
-      const colW = [44, 38, 38, 53, 48, 50]
-      const startY = 32
-      const lineHeight = 7
+    if (!response.body) {
+      throw new Error('Streaming is not supported by this browser.')
+    }
 
-      // Header row
-      doc.setFontSize(9)
-      doc.setFont('helvetica', 'bold')
-      headers.forEach((h, i) => doc.text(h, colX[i], startY))
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(8)
+    const doc = new jsPDF({ orientation: 'landscape' })
 
-      let y = startY + lineHeight
+    doc.setFontSize(16)
+    doc.text('Calendar Events', 14, 18)
 
-      eventsData.forEach((event) => {
-        const caseNum = (event.case_id as any)?.case_number ?? (event as any)['case_id.case_number'] ?? 'N/A'
-        const loc = (event.location || (event.case_id as any)?.court_name) ?? (event as any)['case_id.court_name'] ?? 'N/A'
+    doc.setFontSize(8)
+    doc.setTextColor(100)
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 24)
+    doc.setTextColor(0)
+
+    const headers = ['Title', 'Type', 'Case #', 'Start', 'End', 'Location']
+    const colX = [14, 60, 100, 140, 195, 245]
+    const colW = [44, 38, 38, 53, 48, 50]
+    const startY = 32
+    const lineHeight = 7
+
+    doc.setFontSize(9)
+    doc.setFont('helvetica', 'bold')
+    headers.forEach((h, i) => doc.text(h, colX[i], startY))
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+
+    let y = startY + lineHeight
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+
+    let buffer = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+
+      if (done) break
+
+      buffer += decoder.decode(value, { stream: true })
+
+      const lines = buffer.split('\n')
+      buffer = lines.pop() || ''
+
+      for (const line of lines) {
+        if (!line.trim()) continue
+
+        const item = JSON.parse(line)
+
+        if (item.type !== 'event') continue
+
+        const event = item.data
+
+        const caseNum =
+          (event.case_id as any)?.case_number ??
+          (event as any)['case_id.case_number'] ??
+          'N/A'
+
+        const loc =
+          (event.location ||
+            (event.case_id as any)?.court_name) ??
+          (event as any)['case_id.court_name'] ??
+          'N/A'
+
         const row = [
           event.title ?? '',
           event.type ?? '',
@@ -194,26 +300,87 @@ function App() {
           formatDateValue(event.endDate ?? event.end_date),
           loc,
         ]
-        row.forEach((txt, i) => {
+
+        row.forEach((txt: string, i: number) => {
           const maxChars = Math.floor(colW[i] / 2)
-          const display = String(txt).length > maxChars ? String(txt).substring(0, maxChars - 1) + '\u2026' : String(txt)
+
+          const display =
+            String(txt).length > maxChars
+              ? String(txt).substring(0, maxChars - 1) + '…'
+              : String(txt)
+
           doc.text(display, colX[i], y)
         })
+
         y += lineHeight
+
         if (y > 190) {
           doc.addPage()
-          y = 20
-        }
-      })
 
-      // 4. doc.save("calendar.pdf")
-      doc.save('calendar.pdf')
-      setStatus('PDF generated and saved (client-side).')
-    } catch (error) {
-      console.error(error)
-      setStatus('Failed to generate PDF on client.')
+          y = 20
+
+          doc.setFontSize(9)
+          doc.setFont('helvetica', 'bold')
+          headers.forEach((h, i) => doc.text(h, colX[i], y))
+
+          doc.setFont('helvetica', 'normal')
+          doc.setFontSize(8)
+
+          y += lineHeight
+        }
+      }
     }
+
+    // Handle final buffered line
+    if (buffer.trim()) {
+      const item = JSON.parse(buffer)
+
+      if (item.type === 'event') {
+        const event = item.data
+
+        const caseNum =
+          (event.case_id as any)?.case_number ??
+          (event as any)['case_id.case_number'] ??
+          'N/A'
+
+        const loc =
+          (event.location ||
+            (event.case_id as any)?.court_name) ??
+          (event as any)['case_id.court_name'] ??
+          'N/A'
+
+        const row = [
+          event.title ?? '',
+          event.type ?? '',
+          caseNum,
+          formatDateValue(event.startDate ?? event.start_date),
+          formatDateValue(event.endDate ?? event.end_date),
+          loc,
+        ]
+
+        row.forEach((txt: string, i: number) => {
+          const maxChars = Math.floor(colW[i] / 2)
+
+          const display =
+            String(txt).length > maxChars
+              ? String(txt).substring(0, maxChars - 1) + '…'
+              : String(txt)
+
+          doc.text(display, colX[i], y)
+        })
+      }
+    }
+
+    console.timeEnd('Client PDF Generation')
+
+    doc.save('calendar.pdf')
+
+    setStatus('PDF generated and saved (client-side).')
+  } catch (error) {
+    console.error(error)
+    setStatus('Failed to generate PDF on client.')
   }
+}
 
   const handleLimitChange = async (nextLimit: number | 'all') => {
     setLimit(nextLimit)

@@ -16,7 +16,7 @@ const CalendarEventSchema = new mongoose.Schema(
         case_id: CaseSchema,
     },
     {
-        collection: "calender-data",
+        collection: "calenderdata",
     }
 );
 
