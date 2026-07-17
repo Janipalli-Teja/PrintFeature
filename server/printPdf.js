@@ -1,32 +1,68 @@
-const PDFDocument = require('pdfkit')
+const PDFDocument = require("pdfkit");
 
-function buildCalendarPdfBuffer(events) {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 36 })
-    const chunks = []
+function createPdfStream(res) {
+  const doc = new PDFDocument({
+    size: "A4",
+    margin: 36,
+  });
 
-    doc.on('data', (chunk) => chunks.push(chunk))
-    doc.on('end', () => resolve(Buffer.concat(chunks)))
-    doc.on('error', reject)
+  res.setHeader("Content-Type", "application/pdf");
 
-    doc.fontSize(20).text('Calendar Events', { underline: true })
-    doc.moveDown(0.7)
-    doc.fontSize(10).text(`Generated ${new Date().toLocaleString('en-IN')}`)
-    doc.moveDown(1)
+  res.setHeader(
+    "Content-Disposition",
+    'attachment; filename="calendar-events.pdf"'
+  );
 
-    events.forEach((event, index) => {
-      doc.fontSize(12).text(`${index + 1}. ${event.title}`)
-      doc.fontSize(10).text(`Type: ${event.type || 'N/A'}`)
-      doc.text(`Start: ${new Date(event.startDate).toLocaleString('en-IN')}`)
-      doc.text(`End: ${new Date(event.endDate).toLocaleString('en-IN')}`)
-      doc.text(`Location: ${event.location || 'N/A'}`)
-      doc.moveDown(0.5)
-    })
+  doc.pipe(res);
 
-    doc.end()
-  })
+  doc
+    .fontSize(20)
+    .text("Calendar Events", {
+      underline: true,
+    });
+
+  doc.moveDown();
+
+  doc
+    .fontSize(10)
+    .text(
+      `Generated ${new Date().toLocaleString("en-IN")}`
+    );
+
+  doc.moveDown();
+
+  return doc;
+}
+
+function writeEvent(doc, event, index) {
+  doc
+    .fontSize(12)
+    .text(`${index}. ${event.title}`);
+
+  doc
+    .fontSize(10)
+    .text(`Type: ${event.type || "N/A"}`);
+
+  doc.text(
+    `Start: ${new Date(
+      event.startDate || event.start_date
+    ).toLocaleString("en-IN")}`
+  );
+
+  doc.text(
+    `End: ${new Date(
+      event.endDate || event.end_date
+    ).toLocaleString("en-IN")}`
+  );
+
+  doc.text(
+    `Location: ${event.location || "N/A"}`
+  );
+
+  doc.moveDown();
 }
 
 module.exports = {
-  buildCalendarPdfBuffer,
-}
+  createPdfStream,
+  writeEvent,
+};

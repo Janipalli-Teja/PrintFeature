@@ -1,6 +1,7 @@
-const { getCalendarEvents } = require('../services/calendarService')
-const { buildCalendarPdfBuffer } = require('../printPdf')
+const { getCalendarEvents, streamCalendarEventsPdf } = require('../services/calendarService')
+const { createPdfStream, writeEvent, } = require('../printPdf')
 const CalendarEvent = require('../models/calendarEvent.model');
+
 
 function parsePagination(query) {
   const page = Number(query.page) || 1
@@ -57,17 +58,26 @@ function filterEvents(events, searchQuery) {
 
 async function downloadPdf(req, res) {
   try {
-    const pagination = parsePagination(req.query)
-    const { events } = await getCalendarEvents(pagination)
-    const filtered = filterEvents(events, req.query.search)
-    const pdfBuffer = await buildCalendarPdfBuffer(filtered)
-    const fileName = 'calendar-events.pdf'
+    const doc = createPdfStream(res);
 
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
-    res.send(pdfBuffer)
+    let index = 1;
+
+    await streamCalendarEventsPdf(
+      req.query.search,
+      (event) => {
+        writeEvent(doc, event, index++);
+      }
+    );
+
+    doc.end();
   } catch (error) {
-    res.status(500).send('Failed to prepare PDF download')
+    console.error(error);
+
+    if (!res.headersSent) {
+      res
+        .status(500)
+        .send("Failed to prepare PDF download");
+    }
   }
 }
 

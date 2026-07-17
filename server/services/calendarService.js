@@ -31,6 +31,52 @@ async function getCalendarEvents({ page = 1, limit = 10 } = {}) {
   }
 }
 
+async function streamCalendarEventsPdf(searchQuery, callback) {
+  const client = new MongoClient(mongoUri);
+
+  try {
+    await client.connect();
+
+    const db = client.db(dbName);
+    const collection = db.collection(collectionName);
+
+    const cursor = collection.find({}).sort({ startDate: 1 });
+
+    for await (const event of cursor) {
+      if (searchQuery) {
+        const term = searchQuery.toLowerCase();
+
+        const searchable = [
+          event.title,
+          event.type,
+          event.location,
+          event.organization_id,
+          event.case_id?.case_number,
+          event.case_id?.title,
+          event.case_id?.court_type,
+          event.case_id?.court_name,
+          event.startDate,
+          event.endDate,
+          event.start_date,
+          event.end_date,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        if (!searchable.includes(term)) {
+          continue;
+        }
+      }
+
+      callback(event);
+    }
+  } finally {
+    await client.close();
+  }
+}
+
 module.exports = {
   getCalendarEvents,
+  streamCalendarEventsPdf,
 }
