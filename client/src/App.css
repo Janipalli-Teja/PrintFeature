@@ -1,0 +1,285 @@
+.app-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+}
+
+.panel {
+  width: min(980px, 100%);
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.12);
+  padding: 32px;
+}
+
+.panel h1,
+.panel h2 {
+  margin: 0 0 12px;
+}
+
+.panel p {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: #2563eb;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.filter-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 16px;
+  align-items: center;
+  padding: 18px;
+  margin: 20px 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #f8fafc;
+}
+
+.bottom-controls {
+  margin-top: 18px;
+}
+
+.filter-group,
+.page-group,
+.summary-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.search-input {
+  width: 100%;
+  max-width: 380px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: white;
+  color: #0f172a;
+}
+
+.preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.preview-subtitle {
+  margin: 6px 0 0;
+  color: #475569;
+  font-size: 0.95rem;
+}
+
+.filter-group select,
+.page-button {
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: white;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.page-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.primary-btn,
+.secondary-btn,
+.tertiary-btn,
+.quaternary-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 12px 20px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.primary-btn {
+  background: #2563eb;
+  color: white;
+}
+
+.secondary-btn {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.tertiary-btn {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.quaternary-btn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.approach-group {
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #f8fafc;
+  padding: 22px;
+  margin-top: 24px;
+}
+
+.approach-group h2 {
+  margin-top: 0;
+}
+
+.status {
+  margin-top: 18px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.event-preview {
+  margin: 20px 0 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  background: #f8fafc;
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.preview-header h2 {
+  margin: 0;
+}
+
+.preview-table-wrapper {
+  overflow-x: auto;
+}
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+}
+
+.preview-table th,
+.preview-table td {
+  border: 1px solid #d1d5db;
+  padding: 12px 14px;
+  text-align: left;
+  background: white;
+}
+
+.preview-table th {
+  background: #f3f4f6;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.preview-table tbody tr:nth-child(odd) {
+  background: #fcfcfd;
+}
+
+.preview-table tbody tr:hover {
+  background: #eef2ff;
+}
+
+.printable-sheet {
+  display: none;
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  background: white;
+}
+
+.printable-sheet.visible {
+  display: block;
+}
+
+.printable-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+.printable-sheet th,
+.printable-sheet td {
+  border: 1px solid #d1d5db;
+  padding: 8px;
+  text-align: left;
+}
+
+.printable-sheet th {
+  background: #f3f4f6;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    padding: 20px;
+  }
+
+  .filter-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .print-actions,
+  .download-actions {
+    flex-direction: column;
+  }
+}
+
+@media print {
+  body {
+    background: white;
+  }
+
+  .panel {
+    box-shadow: none;
+    border: none;
+    padding: 0;
+  }
+
+  .event-preview,
+  .print-actions,
+  .filter-controls,
+  .status,
+  .eyebrow,
+  .approach-group {
+    display: none !important;
+  }
+
+  .printable-sheet {
+    display: block !important;
+    border: none;
+    padding: 0;
+  }
+}
